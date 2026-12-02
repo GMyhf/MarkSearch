@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarkSearch — 本地 Markdown 笔记检索引擎与知识图谱</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --accent: #f59e0b;
+      --danger: #dc2626;
+      --success: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 20px; letter-spacing: 0.3px; }
+    header .subtitle { font-size: 13px; color: #94a3b8; }
+    .stats-bar {
+      display: flex;
+      gap: 16px;
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+    .stat-pill {
+      background: rgba(255,255,255,0.1);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 24px 0;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      padding: 10px 18px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+    }
+    .hidden { display: none !important; }
+    .search-box-wrap {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      margin-bottom: 18px;
+    }
+    .search-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .input-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+    }
+    input[type="text"], select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+    }
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary:hover { background: #1d4ed8; }
+    button.secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .autocomplete-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-top: 4px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.08);
+      z-index: 20;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .autocomplete-item {
+      padding: 8px 14px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    .autocomplete-item:hover { background: var(--primary-soft); }
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      align-items: center;
+    }
+    .tag-chip {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #334155;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .tag-chip.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .split-layout {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .split-layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .hit-card {
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .hit-card:hover, .hit-card.selected {
+      border-color: var(--primary);
+      background: #f8fbff;
+    }
+    .hit-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--primary);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .score-badge {
+      font-size: 12px;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .hit-meta { font-size: 12px; color: var(--muted); margin: 4px 0 6px; }
+    .hit-snippet { font-size: 13px; color: #334155; }
+    .hit-snippet mark {
+      background: #fef08a;
+      color: #854d0e;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+    .suggestion-box {
+      padding: 12px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .suggestion-link {
+      color: var(--primary);
+      font-weight: 600;
+      cursor: pointer;
+      margin-right: 10px;
+      text-decoration: underline;
+    }
+    .doc-content {
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      background: #f8fafc;
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      max-height: 520px;
+      overflow-y: auto;
+    }
+    .link-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+    .link-pill {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      cursor: pointer;
+      border: 1px solid #bfdbfe;
+    }
+    #graph-svg {
+      width: 100%;
+      height: 500px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: block;
+    }
+    .graph-controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    .graph-controls select { width: auto; min-width: 200px; font-size: 13px; padding: 7px 10px; }
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .diag-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+    }
+    .diag-card h4 { margin: 0 0 8px; font-size: 14px; }
+    .diag-card ul { margin: 0; padding-left: 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>MarkSearch</h1>
+      <div class="subtitle">本地 Markdown 笔记全文检索引擎（倒排索引 · BM25 · Trie · 编辑距离 · 知识图谱）</div>
+    </div>
+    <div class="stats-bar" id="stats-bar">Loading...</div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="search-view">全文检索</button>
+    <button class="tab-btn" data-tab="graph-view">知识图谱与路径分析</button>
+  </nav>
+
+  <main>
+    <!-- Search View -->
+    <section id="search-view">
+      <div class="search-box-wrap">
+        <div class="search-row">
+          <div class="input-wrap">
+            <input type="text" id="query-input" placeholder="输入关键词搜索（支持中英文，如：最短路径 dijkstra、倒排索引、trie）..." autocomplete="off" />
+            <div id="autocomplete-list" class="autocomplete-list hidden"></div>
+          </div>
+          <select id="mode-select" style="width:120px;">
+            <option value="or">OR 模式</option>
+            <option value="and">AND 模式</option>
+          </select>
+          <button class="primary" id="search-btn">搜索</button>
+        </div>
+        <div class="tag-row" id="tag-row">
+          <span style="font-size:12px;color:#64748b;">标签筛选：</span>
+        </div>
+      </div>
+
+      <div class="split-layout">
+        <div class="panel">
+          <div id="result-meta" style="font-size:13px;color:#64748b;margin-bottom:10px;">请输入关键词开始检索，或点击上方标签浏览笔记。</div>
+          <div id="results-list"></div>
+        </div>
+        <div class="panel" id="doc-viewer">
+          <div style="color:#64748b;font-size:14px;">点击左侧任意搜索结果，在此预览 Markdown 原文及双向引用关系。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Graph View -->
+    <section id="graph-view" class="hidden">
+      <div class="panel">
+        <div class="graph-controls">
+          <span style="font-size:13px;font-weight:600;">BFS 最短关联路径：</span>
+          <select id="path-src"></select>
+          <span>→</span>
+          <select id="path-dst"></select>
+          <label style="font-size:13px;"><input type="checkbox" id="path-directed" /> 仅有向边</label>
+          <button class="primary" id="find-path-btn" style="padding:7px 14px;">查找路径</button>
+          <button class="secondary" id="clear-path-btn">清除高亮</button>
+        </div>
+        <div id="path-output" style="font-size:13px;color:#334155;margin-bottom:10px;"></div>
+        <svg id="graph-svg" viewBox="0 0 900 500"></svg>
+
+        <div class="diag-grid" id="graph-diagnostics"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let activeTag = null;
+    let graphCache = null;
+    let highlightedPath = [];
+
+    async function fetchJSON(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    async function loadStatsAndTags() {
+      const [stats, tagResp] = await Promise.all([
+        fetchJSON('/api/stats'),
+        fetchJSON('/api/tags'),
+      ]);
+      document.getElementById('stats-bar').innerHTML = `
+        <span class="stat-pill">笔记: ${stats.num_docs}</span>
+        <span class="stat-pill">词项: ${stats.vocabulary_size}</span>
+        <span class="stat-pill">链接: ${stats.num_edges}</span>
+        <span class="stat-pill">孤立: ${stats.num_orphans}</span>
+        <span class="stat-pill">断链: ${stats.num_broken_links}</span>
+        <span class="stat-pill">索引耗时: ${stats.build_time_ms} ms</span>
+      `;
+
+      const tagRow = document.getElementById('tag-row');
+      tagRow.innerHTML = '<span style="font-size:12px;color:#64748b;">标签筛选：</span>';
+      const allChip = document.createElement('span');
+      allChip.className = 'tag-chip' + (activeTag === null ? ' active' : '');
+      allChip.textContent = '全部';
+      allChip.onclick = () => { activeTag = null; refreshTagsUI(); runSearch(); };
+      tagRow.appendChild(allChip);
+
+      for (const item of tagResp.tags) {
+        const chip = document.createElement('span');
+        chip.className = 'tag-chip' + (activeTag === item.tag ? ' active' : '');
+        chip.dataset.tag = item.tag;
+        chip.textContent = `#${item.tag} (${item.count})`;
+        chip.onclick = () => {
+          activeTag = (activeTag === item.tag) ? null : item.tag;
+          refreshTagsUI();
+          runSearch();
+        };
+        tagRow.appendChild(chip);
+      }
+    }
+
+    function refreshTagsUI() {
+      document.querySelectorAll('.tag-chip').forEach(el => {
+        const t = el.dataset.tag || null;
+        el.classList.toggle('active', t === activeTag);
+      });
+    }
+
+    async function runSearch() {
+      const q = document.getElementById('query-input').value.trim();
+      const mode = document.getElementById('mode-select').value;
+      const listEl = document.getElementById('results-list');
+      const metaEl = document.getElementById('result-meta');
+      document.getElementById('autocomplete-list').classList.add('hidden');
+
+      if (!q) {
+        const params = activeTag ? `?tag=${encodeURIComponent(activeTag)}` : '';
+        const data = await fetchJSON('/api/docs' + params);
+        metaEl.textContent = `显示全部笔记（共 ${data.documents.length} 篇）`;
+        listEl.innerHTML = '';
+        data.documents.forEach(doc => {
+          const card = document.createElement('div');
+          card.className = 'hit-card';
+          card.innerHTML = `
+            <div class="hit-title"><span>${escapeHtml(doc.title)}</span><span class="score-badge">${doc.word_count} 词</span></div>
+            <div class="hit-meta">${escapeHtml(doc.doc_id)} · ${doc.tags.map(t => '#' + escapeHtml(t)).join(' ')}</div>
+          `;
+          card.onclick = () => openDocument(doc.doc_id);
+          listEl.appendChild(card);
+        });
+        return;
+      }
+
+      const params = new URLSearchParams({ q, mode, top_k: '15' });
+      if (activeTag) params.set('tag', activeTag);
+      const data = await fetchJSON('/api/search?' + params.toString());
+
+      metaEl.textContent = `找到 ${data.total_hits} 篇相关笔记（模式: ${data.mode.toUpperCase()}，耗时 ${data.elapsed_ms} ms）`;
+      listEl.innerHTML = '';
+
+      if (data.hits.length === 0) {
+        if (data.suggestions && data.suggestions.length > 0) {
+          const box = document.createElement('div');
+          box.className = 'suggestion-box';
+          box.innerHTML = '未找到精确匹配，你是不是想搜：' + data.suggestions.map(s =>
+            `<span class="suggestion-link" data-term="${escapeHtml(s.term)}">${escapeHtml(s.term)} (距离=${s.distance})</span>`
+          ).join('');
+          box.querySelectorAll('.suggestion-link').forEach(el => {
+            el.onclick = () => {
+              document.getElementById('query-input').value = el.dataset.term;
+              runSearch();
+            };
+          });
+          listEl.appendChild(box);
+        } else {
+          listEl.innerHTML = '<div style="color:#64748b;font-size:14px;">没有匹配的笔记。</div>';
+        }
+        return;
+      }
+
+      data.hits.forEach(hit => {
+        const card = document.createElement('div');
+        card.className = 'hit-card';
+        card.innerHTML = `
+          <div class="hit-title">
+            <span>${escapeHtml(hit.title)}</span>
+            <span class="score-badge">BM25: ${hit.score}</span>
+          </div>
+          <div class="hit-meta">${escapeHtml(hit.doc_id)} · ${hit.tags.map(t => '#' + escapeHtml(t)).join(' ')}</div>
+          <div class="hit-snippet">${hit.snippet_html}</div>
+        `;
+        card.onclick = () => openDocument(hit.doc_id);
+        listEl.appendChild(card);
+      });
+    }
+
+    async function openDocument(docId) {
+      const doc = await fetchJSON('/api/doc?id=' + encodeURIComponent(docId));
+      const viewer = document.getElementById('doc-viewer');
+      const outHtml = doc.out_links.length
+        ? doc.out_links.map(id => `<span class="link-pill" onclick="openDocument('${escapeAttr(id)}')">→ ${escapeHtml(id)}</span>`).join('')
+        : '<span style="color:#94a3b8;font-size:12px;">无</span>';
+      const backHtml = doc.backlinks.length
+        ? doc.backlinks.map(id => `<span class="link-pill" onclick="openDocument('${escapeAttr(id)}')">← ${escapeHtml(id)}</span>`).join('')
+        : '<span style="color:#94a3b8;font-size:12px;">无</span>';
+
+      viewer.innerHTML = `
+        <h3 style="margin:0 0 4px;">${escapeHtml(doc.title)}</h3>
+        <div style="font-size:12px;color:#64748b;margin-bottom:10px;">
+          ${escapeHtml(doc.doc_id)} · ${doc.word_count} 词 · ${doc.tags.map(t => '#' + escapeHtml(t)).join(' ')}
+        </div>
+        <div style="font-size:12px;font-weight:600;">出链（引用了）：</div>
+        <div class="link-pills">${outHtml}</div>
+        <div style="font-size:12px;font-weight:600;">入链（被谁引用）：</div>
+        <div class="link-pills">${backHtml}</div>
+        <div class="doc-content">${escapeHtml(doc.content)}</div>
+      `;
+    }
+
+    // Trie autocomplete
+    let acTimer = null;
+    document.getElementById('query-input').addEventListener('input', (e) => {
+      clearTimeout(acTimer);
+      const val = e.target.value;
+      const parts = val.split(/\s+/);
+      const last = parts[parts.length - 1].trim();
+      const box = document.getElementById('autocomplete-list');
+      if (!last) {
+        box.classList.add('hidden');
+        return;
+      }
+      acTimer = setTimeout(async () => {
+        const data = await fetchJSON('/api/autocomplete?prefix=' + encodeURIComponent(last) + '&limit=8');
+        if (!data.suggestions.length) {
+          box.classList.add('hidden');
+          return;
+        }
+        box.innerHTML = '';
+        data.suggestions.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'autocomplete-item';
+          row.innerHTML = `<span>${escapeHtml(item.term)}</span><span style="color:#94a3b8;font-size:12px;">df=${item.doc_freq}</span>`;
+          row.onclick = () => {
+            parts[parts.length - 1] = item.term;
+            document.getElementById('query-input').value = parts.join(' ');
+            box.classList.add('hidden');
+            runSearch();
+          };
+          box.appendChild(row);
+        });
+        box.classList.remove('hidden');
+      }, 120);
+    });
+
+    document.getElementById('query-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') runSearch();
+    });
+    document.getElementById('search-btn').onclick = runSearch;
+    document.getElementById('mode-select').onchange = runSearch;
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = async () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        document.getElementById('search-view').classList.toggle('hidden', target !== 'search-view');
+        document.getElementById('graph-view').classList.toggle('hidden', target !== 'graph-view');
+        if (target === 'graph-view') await loadGraph();
+      };
+    });
+
+    async function loadGraph() {
+      if (!graphCache) {
+        graphCache = await fetchJSON('/api/graph');
+        const srcSel = document.getElementById('path-src');
+        const dstSel = document.getElementById('path-dst');
+        srcSel.innerHTML = '';
+        dstSel.innerHTML = '';
+        graphCache.nodes.forEach((n, idx) => {
+          srcSel.add(new Option(`${n.title} (${n.id})`, n.id));
+          dstSel.add(new Option(`${n.title} (${n.id})`, n.id));
+          if (idx === 0) srcSel.value = n.id;
+          if (idx === Math.min(5, graphCache.nodes.length - 1)) dstSel.value = n.id;
+        });
+        renderDiagnostics(graphCache);
+      }
+      renderGraphSVG(graphCache, highlightedPath);
+    }
+
+    function renderDiagnostics(g) {
+      const topPR = [...g.nodes].sort((a, b) => b.pagerank - a.pagerank).slice(0, 5);
+      document.getElementById('graph-diagnostics').innerHTML = `
+        <div class="diag-card">
+          <h4>核心笔记 (Top PageRank)</h4>
+          <ul>${topPR.map(n => `<li>${escapeHtml(n.title)} (PR=${n.pagerank})</li>`).join('')}</ul>
+        </div>
+        <div class="diag-card">
+          <h4>孤立笔记 (${g.orphans.length})</h4>
+          <ul>${g.orphans.length ? g.orphans.map(o => `<li>${escapeHtml(o)}</li>`).join('') : '<li>无</li>'}</ul>
+        </div>
+        <div class="diag-card">
+          <h4>断链检测 (${g.broken_links.length})</h4>
+          <ul>${g.broken_links.length ? g.broken_links.map(b => `<li>${escapeHtml(b.source)} → <code>${escapeHtml(b.target)}</code></li>`).join('') : '<li>无</li>'}</ul>
+        </div>
+        <div class="diag-card">
+          <h4>弱连通分量 (${g.components.length})</h4>
+          <ul>${g.components.map((c, i) => `<li>分量 ${i + 1}：${c.length} 篇笔记</li>`).join('')}</ul>
+        </div>
+      `;
+    }
+
+    function renderGraphSVG(g, pathNodes) {
+      const svg = document.getElementById('graph-svg');
+      const W = 900, H = 500, cx = W / 2, cy = H / 2, R = 195;
+      const n = g.nodes.length || 1;
+      const pos = {};
+      g.nodes.forEach((node, i) => {
+        const angle = (2 * Math.PI * i) / n - Math.PI / 2;
+        pos[node.id] = { x: cx + R * Math.cos(angle), y: cy + R * Math.sin(angle) };
+      });
+
+      const pathSet = new Set(pathNodes);
+      const pathEdgeSet = new Set();
+      for (let i = 0; i < pathNodes.length - 1; i++) {
+        pathEdgeSet.add(`${pathNodes[i]}->${pathNodes[i+1]}`);
+        pathEdgeSet.add(`${pathNodes[i+1]}->${pathNodes[i]}`);
+      }
+
+      let html = `
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#cbd5e1"></path>
+          </marker>
+          <marker id="arrow-hi" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#f59e0b"></path>
+          </marker>
+        </defs>
+      `;
+
+      g.edges.forEach(e => {
+        const p1 = pos[e.source], p2 = pos[e.target];
+        const isHi = pathEdgeSet.has(`${e.source}->${e.target}`);
+        html += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}"
+          stroke="${isHi ? '#f59e0b' : '#cbd5e1'}"
+          stroke-width="${isHi ? 3 : 1.3}"
+          marker-end="url(#${isHi ? 'arrow-hi' : 'arrow'})" />`;
+      });
+
+      g.nodes.forEach(node => {
+        const p = pos[node.id];
+        const isOrphan = node.in_degree === 0 && node.out_degree === 0;
+        const isHi = pathSet.has(node.id);
+        const radius = 12 + Math.min(14, node.pagerank * 85);
+        const fill = isHi ? '#f59e0b' : (isOrphan ? '#94a3b8' : '#2563eb');
+        const label = node.id.split('/').pop().replace('.md', '');
+        html += `
+          <g style="cursor:pointer;" onclick="jumpToDoc('${escapeAttr(node.id)}')">
+            <circle cx="${p.x}" cy="${p.y}" r="${radius}" fill="${fill}" stroke="#fff" stroke-width="2" />
+            <text x="${p.x}" y="${p.y + radius + 14}" text-anchor="middle" font-size="11" fill="#1e293b">${escapeHtml(label)}</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = html;
+    }
+
+    window.jumpToDoc = async (docId) => {
+      document.querySelector('[data-tab="search-view"]').click();
+      await openDocument(docId);
+    };
+
+    document.getElementById('find-path-btn').onclick = async () => {
+      const src = document.getElementById('path-src').value;
+      const dst = document.getElementById('path-dst').value;
+      const directed = document.getElementById('path-directed').checked ? '1' : '0';
+      const data = await fetchJSON(`/api/graph/path?src=${encodeURIComponent(src)}&dst=${encodeURIComponent(dst)}&directed=${directed}`);
+      const out = document.getElementById('path-output');
+      if (!data.path) {
+        highlightedPath = [];
+        out.innerHTML = `<span style="color:#dc2626;">未找到从 <b>${escapeHtml(src)}</b> 到 <b>${escapeHtml(dst)}</b> 的关联路径。</span>`;
+      } else {
+        highlightedPath = data.path;
+        out.innerHTML = `最短关联路径（${data.path.length - 1} 跳）：<b>${data.path.map(escapeHtml).join(' → ')}</b>`;
+      }
+      renderGraphSVG(graphCache, highlightedPath);
+    };
+
+    document.getElementById('clear-path-btn').onclick = () => {
+      highlightedPath = [];
+      document.getElementById('path-output').textContent = '';
+      if (graphCache) renderGraphSVG(graphCache, []);
+    };
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+    function escapeAttr(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    loadStatsAndTags().then(runSearch);
+  </script>
+</body>
+</html>

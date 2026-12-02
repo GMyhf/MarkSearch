@@ -1,0 +1,2 @@
+# MarkSearch requires only Python 3.9+ standard library.
+# No third-party packages are required to run the CLI, Web UI, tests, or benchmarks.
